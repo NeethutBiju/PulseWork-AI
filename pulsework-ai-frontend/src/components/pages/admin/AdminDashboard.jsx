@@ -1,853 +1,784 @@
 
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   ClipboardList,
   Users,
-  CheckCircle2,
-  Clock,
-  Plus,
-  Search,
-  CalendarDays,
-  ArrowUpRight,
-  ListTodo,
-  Pencil,
-  Trash2,
-  X,
-  Save,
   FolderKanban,
   Settings,
+  Plus,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock3,
+  AlertCircle,
+  CalendarDays,
+  TrendingUp,
+  Activity,
+  Circle,
+  ListTodo,
+  ChevronRight,
+  Bell,
+  Search,
+  Sparkles,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-
-// Sample tasks for frontend testing
+// Temporary frontend task data
+// This will later be replaced by backend data.
 export const sampleTasks = [
   {
     id: 1,
     title: "Design Login Page",
-    description: "Create the login page UI",
-    employee: "Employee 1",
+    description: "Create the login interface for PulseWorks AI",
+    employee: "Neethu",
     priority: "High",
-    status: "In Progress",
-    dueDate: "2026-12-10",
+    status: "Completed",
+    dueDate: "2026-12-03",
   },
   {
     id: 2,
     title: "Develop Dashboard",
-    description: "Build the admin dashboard",
-    employee: "Employee 2",
-    priority: "Medium",
-    status: "Pending",
-    dueDate: "2026-12-12",
+    description: "Build the admin workspace dashboard",
+    employee: "Arun",
+    priority: "High",
+    status: "In Progress",
+    dueDate: "2026-12-05",
   },
   {
     id: 3,
     title: "Database Integration",
-    description: "Connect the application to MongoDB",
-    employee: "Employee 3",
-    priority: "High",
-    status: "Completed",
+    description: "Prepare the database integration module",
+    employee: "Kavya",
+    priority: "Medium",
+    status: "Pending",
     dueDate: "2026-12-08",
   },
   {
     id: 4,
     title: "Testing and Validation",
-    description: "Test the application functionality",
-    employee: "Employee 1",
+    description: "Test workspace features and validate results",
+    employee: "Rahul",
     priority: "Low",
     status: "Pending",
-    dueDate: "2026-12-15",
+    dueDate: "2026-12-10",
   },
 ];
 
-// Format date for display
-function formatDate(dateString) {
-  if (!dateString) {
-    return "No due date";
+const navigation = [
+  {
+    name: "Dashboard",
+    path: "/admin/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Tasks",
+    path: "/admin/tasks",
+    icon: ClipboardList,
+  },
+  {
+    name: "Employees",
+    path: "/admin/employees",
+    icon: Users,
+  },
+  {
+    name: "Projects",
+    path: "/admin/projects",
+    icon: FolderKanban,
+  },
+  {
+    name: "Settings",
+    path: "/admin/settings",
+    icon: Settings,
+  },
+];
+
+function getStatus(task) {
+  return task.status || "Pending";
+}
+
+function getEmployee(task) {
+  return task.employee || task.assignedTo || "Unassigned";
+}
+
+function formatDate(date) {
+  if (!date) return "No due date";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return date;
   }
 
-  const date = new Date(`${dateString}T00:00:00`);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Invalid date";
-  }
-
-  return date.toLocaleDateString("en-IN", {
+  return parsedDate.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 }
 
-// Priority badge styles
-function getPriorityStyle(priority) {
-  switch (priority) {
-    case "High":
-      return "bg-red-100 text-red-700";
-    case "Medium":
-      return "bg-orange-100 text-orange-700";
-    case "Low":
-      return "bg-green-100 text-green-700";
-    default:
-      return "bg-gray-100 text-gray-700";
-  }
+function getInitials(name) {
+  if (!name || name === "Unassigned") return "?";
+
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
-// Status badge styles
-function getStatusStyle(status) {
-  switch (status) {
-    case "Completed":
-      return "bg-green-100 text-green-700";
-    case "In Progress":
-      return "bg-blue-100 text-blue-700";
-    case "Pending":
-      return "bg-orange-100 text-orange-700";
-    default:
-      return "bg-gray-100 text-gray-700";
-  }
-}
-
-function AdminDashboard({
-  tasks = [],
-  onUpdateTask,
-  onDeleteTask,
-}) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [editingTask, setEditingTask] = useState(null);
-
-  const safeTasks = Array.isArray(tasks) ? tasks : [];
-
-  // Dashboard statistics
-  const totalTasks = safeTasks.length;
-
-  const completedTasks = safeTasks.filter(
-    (task) => task.status === "Completed"
-  ).length;
-
-  const pendingTasks = safeTasks.filter(
-    (task) => task.status === "Pending"
-  ).length;
-
-  const inProgressTasks = safeTasks.filter(
-    (task) => task.status === "In Progress"
-  ).length;
-
-  const completionRate =
-    totalTasks === 0
-      ? 0
-      : Math.round((completedTasks / totalTasks) * 100);
-
-  // Search tasks by title or employee
-  const filteredTasks = safeTasks.filter((task) => {
-    const title = task.title || "";
-    const employee = task.employee || "";
-    const searchValue = searchTerm.toLowerCase();
-
-    return (
-      title.toLowerCase().includes(searchValue) ||
-      employee.toLowerCase().includes(searchValue)
-    );
-  });
-
-  // Open edit modal
-  const handleEditClick = (task) => {
-    setEditingTask({ ...task });
-  };
-
-  // Update form values
-  const handleEditChange = (event) => {
-    const { name, value } = event.target;
-
-    setEditingTask((previousTask) => ({
-      ...previousTask,
-      [name]: value,
-    }));
-  };
-
-  // Save edited task
-  const handleSaveTask = (event) => {
-    event.preventDefault();
-
-    if (!editingTask) {
-      return;
-    }
-
-    if (typeof onUpdateTask === "function") {
-      onUpdateTask(editingTask);
-    }
-
-    setEditingTask(null);
-  };
-
-  // Delete task
-  const handleDeleteTask = (task) => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete "${task.title}"?`
-    );
-
-    if (!confirmDelete) {
-      return;
-    }
-
-    if (typeof onDeleteTask === "function") {
-      onDeleteTask(task.id);
-    }
+function StatusBadge({ status }) {
+  const styles = {
+    Completed: "bg-[#E3E9D8] text-[#53633D]",
+    "In Progress": "bg-[#F5E1C8] text-[#9A642F]",
+    Pending: "bg-[#F0E5DA] text-[#8C5A3C]",
   };
 
   return (
-    <div
-      className="min-h-screen bg-[#FFF3E3] text-[#4B2E2B]"
-      style={{
-        fontFamily: "'DM Sans', sans-serif",
-      }}
+    <span
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${
+        styles[status] || styles.Pending
+      }`}
     >
-      <div className="flex min-h-screen">
-        {/* Sidebar */}
-        <aside className="hidden w-64 flex-col border-r border-[#E8D4BF] bg-[#F7E5D0] p-6 md:flex">
-          {/* Logo */}
-          <Link to="/landingpage" className="mb-10">
-            <h1
-              className="text-3xl font-semibold tracking-tight"
-              style={{
-                fontFamily: "'Playfair Display', serif",
-              }}
-            >
-              PulseWorks
-              <span className="text-[#C08552]">.</span>
+      {status}
+    </span>
+  );
+}
+
+function PriorityBadge({ priority }) {
+  const styles = {
+    High: "text-[#A64B3C]",
+    Medium: "text-[#B17A35]",
+    Low: "text-[#718052]",
+  };
+
+  return (
+    <span
+      className={`text-sm font-medium ${
+        styles[priority] || "text-[#8C5A3C]"
+      }`}
+    >
+      {priority || "Medium"}
+    </span>
+  );
+}
+
+function AdminDashboard({ tasks = [] }) {
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+
+  const totalTasks = safeTasks.length;
+
+  const completedTasks = safeTasks.filter(
+    (task) => getStatus(task) === "Completed"
+  ).length;
+
+  const inProgressTasks = safeTasks.filter(
+    (task) => getStatus(task) === "In Progress"
+  ).length;
+
+  const pendingTasks = safeTasks.filter(
+    (task) => getStatus(task) === "Pending"
+  ).length;
+
+  const completionRate =
+    totalTasks > 0
+      ? Math.round((completedTasks / totalTasks) * 100)
+      : 0;
+
+  const highPriorityTasks = safeTasks.filter(
+    (task) => task.priority === "High"
+  ).length;
+
+  const recentTasks = [...safeTasks].slice(0, 5);
+
+  const upcomingTasks = [...safeTasks]
+    .filter((task) => getStatus(task) !== "Completed")
+    .sort((a, b) => {
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+
+      return new Date(a.dueDate) - new Date(b.dueDate);
+    })
+    .slice(0, 4);
+
+  const statusBreakdown = [
+    {
+      label: "Completed",
+      count: completedTasks,
+      color: "bg-[#718052]",
+    },
+    {
+      label: "In Progress",
+      count: inProgressTasks,
+      color: "bg-[#C08552]",
+    },
+    {
+      label: "Pending",
+      count: pendingTasks,
+      color: "bg-[#D9BFA5]",
+    },
+  ];
+
+  const priorityBreakdown = [
+    {
+      label: "High",
+      count: safeTasks.filter(
+        (task) => task.priority === "High"
+      ).length,
+      color: "bg-[#A64B3C]",
+    },
+    {
+      label: "Medium",
+      count: safeTasks.filter(
+        (task) => task.priority === "Medium"
+      ).length,
+      color: "bg-[#C08552]",
+    },
+    {
+      label: "Low",
+      count: safeTasks.filter(
+        (task) => task.priority === "Low"
+      ).length,
+      color: "bg-[#718052]",
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#FFF3E3] text-[#4B2E2B] md:flex">
+
+      {/* Sidebar */}
+      <aside className="w-full border-b border-[#E9D5BE] bg-[#F7E5D0] md:fixed md:inset-y-0 md:left-0 md:flex md:w-64 md:flex-col md:border-b-0 md:border-r">
+        <div className="px-7 py-8">
+          <Link to="/admin/dashboard">
+            <h1 className="font-serif text-3xl font-bold tracking-tight">
+              PulseWorks.
             </h1>
 
-            <p className="mt-1 text-xs tracking-[0.2em] text-[#8C5A3C]">
+            <p className="mt-2 text-xs tracking-[0.25em] text-[#8C5A3C]">
               AI WORKSPACE
             </p>
           </Link>
+        </div>
 
-          {/* Navigation */}
-          <nav className="flex flex-col gap-3">
-            <Link
-              to="/admin/dashboard"
-              className="flex items-center gap-3 rounded-xl bg-[#4B2E2B] px-4 py-3 text-sm font-medium text-[#FFF3E3]"
-            >
-              <LayoutDashboard size={18} />
-              Dashboard
-            </Link>
+        <nav className="flex gap-2 overflow-x-auto px-4 pb-4 md:flex-col md:overflow-visible">
+          {navigation.map((item) => {
+            const Icon = item.icon;
 
-            <Link
-              to="/admin/tasks"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-[#6F4536] transition hover:bg-[#EED9C3]"
-            >
-              <ClipboardList size={18} />
-              Tasks
-            </Link>
+            return (
+              <NavLink
+                key={item.name}
+                to={item.path}
+                className={({ isActive }) =>
+                  `flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
+                    isActive
+                      ? "bg-[#4B2E2B] text-[#FFF3E3]"
+                      : "text-[#6F4536] hover:bg-[#EBD4BC]"
+                  }`
+                }
+              >
+                <Icon size={19} />
+                {item.name}
+              </NavLink>
+            );
+          })}
+        </nav>
 
-            <Link
-              to="/admin/employees"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-[#6F4536] transition hover:bg-[#EED9C3]"
-            >
-              <Users size={18} />
-              Employees
-            </Link>
+        <div className="hidden flex-1 md:block" />
 
-            <Link
-              to="/admin/projects"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-[#6F4536] transition hover:bg-[#EED9C3]"
-            >
-              <FolderKanban size={18} />
-              Projects
-            </Link>
+        <div className="hidden p-5 md:block">
+          <div className="rounded-2xl border border-[#E5CBB0] bg-[#FFF3E3] p-4">
+            <div className="flex items-center gap-2">
+              <Sparkles size={17} className="text-[#C08552]" />
+              <p className="text-sm font-semibold">
+                PulseWorks AI
+              </p>
+            </div>
 
-            <Link
-              to="/admin/settings"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-[#6F4536] transition hover:bg-[#EED9C3]"
-            >
-              <Settings size={18} />
-              Settings
-            </Link>
-          </nav>
-
-          {/* Sidebar bottom */}
-          <div className="mt-auto rounded-2xl bg-[#4B2E2B] p-5 text-[#FFF3E3]">
-            <p
-              className="text-lg"
-              style={{
-                fontFamily: "'Playfair Display', serif",
-              }}
-            >
-              Work better.
-            </p>
-
-            <p className="mt-2 text-xs leading-5 text-[#E8D4BF]">
-              Keep your team organized and your tasks moving.
+            <p className="mt-2 text-xs leading-5 text-[#8C5A3C]">
+              Your team's work, organized in one place.
             </p>
           </div>
-        </aside>
+        </div>
+      </aside>
 
-        {/* Main content */}
-        <main className="min-w-0 flex-1 p-5 sm:p-8 lg:p-10">
-          {/* Dashboard Header */}
-          <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2
-                className="text-3xl font-medium"
-                style={{
-                  fontFamily: "'Playfair Display', serif",
-                }}
+      {/* Main content */}
+      <main className="min-w-0 flex-1 px-5 py-7 md:ml-64 md:px-10 md:py-10">
+
+        {/* Header */}
+        <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#C08552]">
+              Workspace overview
+            </p>
+
+            <h1 className="font-serif text-3xl md:text-4xl">
+              Admin Dashboard
+            </h1>
+
+            <p className="mt-2 text-sm text-[#8C5A3C]">
+              Here's what's happening across your workspace.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E8D2BB] bg-[#F7E5D0] transition hover:bg-[#EBD4BC]"
+              aria-label="Notifications"
+            >
+              <Bell size={19} />
+            </button>
+
+            <Link
+              to="/tasks/new"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#4B2E2B] px-5 text-sm font-medium text-[#FFF3E3] transition hover:bg-[#8C5A3C]"
+            >
+              <Plus size={17} />
+              Create Task
+            </Link>
+          </div>
+        </header>
+
+        {/* Welcome banner */}
+        <section className="relative mb-8 overflow-hidden rounded-3xl border border-[#E9D3BB] bg-[#F7E5D0] p-7 md:p-9">
+          <div className="relative z-10 max-w-xl">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#A56D42]">
+              Your workspace at a glance
+            </p>
+
+            <h2 className="font-serif text-3xl leading-tight md:text-4xl">
+              Let's get things
+              <br />
+              <span className="italic text-[#C08552]">
+                moving.
+              </span>
+            </h2>
+
+            <p className="mt-4 max-w-md text-sm leading-6 text-[#6F4536]">
+              Track your team's progress, stay ahead of deadlines,
+              and keep every project moving forward.
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <Link
+                to="/admin/tasks"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#8C5A3C] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#4B2E2B]"
               >
-                Admin Workspace
-              </h2>
+                View all tasks
+                <ArrowUpRight size={16} />
+              </Link>
 
-              <p className="mt-2 text-sm text-[#8C5A3C]">
-                Manage your team and keep work moving.
-              </p>
+              <span className="text-sm text-[#8C5A3C]">
+                {totalTasks} tasks in your workspace
+              </span>
             </div>
-          </header>
+          </div>
 
-          {/* Welcome and progress */}
-          <section className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr]">
-            {/* Welcome */}
-            <div className="flex flex-col justify-center rounded-3xl border border-[#E8D4BF] bg-[#F7E5D0] p-7 sm:p-9">
-              <div className="mb-5 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#C08552]" />
+          <div className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full border border-[#E3C3A3] md:right-10">
+            <div className="absolute inset-8 rounded-full border border-[#E3C3A3]" />
+            <div className="absolute inset-16 rounded-full border border-[#E3C3A3]" />
+          </div>
+        </section>
 
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8C5A3C]">
-                  Dashboard Overview
-                </p>
-              </div>
+        {/* Statistics */}
+        <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            title="Total Tasks"
+            value={totalTasks}
+            description="Across your workspace"
+            icon={ListTodo}
+            iconBg="bg-[#F0E0CE]"
+            iconColor="text-[#8C5A3C]"
+          />
 
-              <h1
-                className="max-w-xl text-4xl font-medium leading-tight sm:text-5xl"
-                style={{
-                  fontFamily: "'Playfair Display', serif",
-                }}
-              >
-                Let&apos;s get things
-                <br />
-                <span className="italic text-[#C08552]">
-                  moving.
-                </span>
-              </h1>
+          <StatCard
+            title="Completed"
+            value={completedTasks}
+            description={`${completionRate}% completion rate`}
+            icon={CheckCircle2}
+            iconBg="bg-[#E3E9D8]"
+            iconColor="text-[#718052]"
+          />
 
-              <p className="mt-4 max-w-md text-sm leading-6 text-[#6F4536]">
-                Your team&apos;s work, progress, and priorities —
-                all in one place.
-              </p>
+          <StatCard
+            title="In Progress"
+            value={inProgressTasks}
+            description="Currently being worked on"
+            icon={Clock3}
+            iconBg="bg-[#F5E1C8]"
+            iconColor="text-[#B17A35]"
+          />
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link to="/tasks/new">
-                  <Button className="rounded-xl bg-[#8C5A3C] px-5 text-white hover:bg-[#4B2E2B]">
-                    <Plus size={17} className="mr-2" />
-                    Create a task
-                  </Button>
-                </Link>
+          <StatCard
+            title="High Priority"
+            value={highPriorityTasks}
+            description="Tasks needing attention"
+            icon={AlertCircle}
+            iconBg="bg-[#F2DCD5]"
+            iconColor="text-[#A64B3C]"
+          />
+        </section>
 
-                <span className="text-xs text-[#8C5A3C]">
-                  {totalTasks} tasks in your workspace
-                </span>
-              </div>
-            </div>
+        {/* Analytics section */}
+        <section className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
 
-            {/* Progress panel */}
-            <div className="relative overflow-hidden rounded-3xl bg-[#4B2E2B] p-7 text-[#FFF3E3] sm:p-8">
-              <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full border border-[#C08552]/30" />
-
-              <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full border border-[#C08552]/30" />
-
-              <div className="relative">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.18em] text-[#D9B99A]">
-                      Team Progress
-                    </p>
-
-                    <h2
-                      className="mt-3 text-3xl font-medium"
-                      style={{
-                        fontFamily: "'Playfair Display', serif",
-                      }}
-                    >
-                      {completionRate}%
-                    </h2>
-
-                    <p className="mt-1 text-sm text-[#E8D4BF]">
-                      Tasks completed
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#6F4536] p-3">
-                    <CheckCircle2
-                      size={24}
-                      className="text-[#F7E5D0]"
-                    />
-                  </div>
-                </div>
-
-                {/* Progress bar */}
-                <div className="mt-7">
-                  <div className="mb-2 flex items-center justify-between text-xs text-[#D9B99A]">
-                    <span>Overall completion</span>
-                    <span>
-                      {completedTasks}/{totalTasks}
-                    </span>
-                  </div>
-
-                  <div className="h-2 overflow-hidden rounded-full bg-[#6F4536]">
-                    <div
-                      className="h-full rounded-full bg-[#D9A879] transition-all duration-500"
-                      style={{
-                        width: `${completionRate}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Mini statistics */}
-                <div className="mt-7 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl border border-[#8C5A3C] bg-[#5B3932] p-4">
-                    <p className="text-xs text-[#D9B99A]">
-                      In Progress
-                    </p>
-
-                    <p className="mt-2 text-2xl font-semibold">
-                      {inProgressTasks}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-[#8C5A3C] bg-[#5B3932] p-4">
-                    <p className="text-xs text-[#D9B99A]">
-                      Pending
-                    </p>
-
-                    <p className="mt-2 text-2xl font-semibold">
-                      {pendingTasks}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Statistics */}
-          <section className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-2xl border-[#E8D4BF] bg-white/70 shadow-sm">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <div className="rounded-xl bg-[#F7E5D0] p-3">
-                    <ListTodo size={20} className="text-[#8C5A3C]" />
-                  </div>
-
-                  <ArrowUpRight size={18} className="text-[#C08552]" />
-                </div>
-
-                <p className="mt-5 text-sm text-[#8C5A3C]">
-                  Total Tasks
-                </p>
-
-                <h3 className="mt-1 text-3xl font-semibold">
-                  {totalTasks}
-                </h3>
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border-[#E8D4BF] bg-white/70 shadow-sm">
-              <CardContent className="p-5">
-                <div className="w-fit rounded-xl bg-green-100 p-3">
-                  <CheckCircle2 size={20} className="text-green-700" />
-                </div>
-
-                <p className="mt-5 text-sm text-[#8C5A3C]">
-                  Completed
-                </p>
-
-                <h3 className="mt-1 text-3xl font-semibold">
-                  {completedTasks}
-                </h3>
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border-[#E8D4BF] bg-white/70 shadow-sm">
-              <CardContent className="p-5">
-                <div className="w-fit rounded-xl bg-blue-100 p-3">
-                  <Clock size={20} className="text-blue-700" />
-                </div>
-
-                <p className="mt-5 text-sm text-[#8C5A3C]">
-                  In Progress
-                </p>
-
-                <h3 className="mt-1 text-3xl font-semibold">
-                  {inProgressTasks}
-                </h3>
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border-[#E8D4BF] bg-white/70 shadow-sm">
-              <CardContent className="p-5">
-                <div className="w-fit rounded-xl bg-orange-100 p-3">
-                  <CalendarDays size={20} className="text-orange-700" />
-                </div>
-
-                <p className="mt-5 text-sm text-[#8C5A3C]">
-                  Pending
-                </p>
-
-                <h3 className="mt-1 text-3xl font-semibold">
-                  {pendingTasks}
-                </h3>
-              </CardContent>
-            </Card>
-          </section>
-
-          {/* Task list */}
-          <section>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+          {/* Task progress */}
+          <div className="rounded-3xl border border-[#E9D3BB] bg-[#FFF8F0] p-6 md:p-7">
+            <div className="mb-6 flex items-start justify-between">
               <div>
-                <h2
-                  className="text-2xl font-medium"
-                  style={{
-                    fontFamily: "'Playfair Display', serif",
-                  }}
-                >
+                <h2 className="font-serif text-2xl">
+                  Task Progress
+                </h2>
+
+                <p className="mt-1 text-sm text-[#8C5A3C]">
+                  Completion across your workspace
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#F7E5D0] p-3">
+                <TrendingUp size={20} />
+              </div>
+            </div>
+
+            <div className="mb-7 flex items-end gap-3">
+              <span className="font-serif text-5xl">
+                {completionRate}%
+              </span>
+
+              <span className="mb-2 text-sm text-[#8C5A3C]">
+                completed
+              </span>
+            </div>
+
+            <div className="mb-7 h-3 overflow-hidden rounded-full bg-[#EBD8C4]">
+              <div
+                className="h-full rounded-full bg-[#718052] transition-all"
+                style={{ width: `${completionRate}%` }}
+              />
+            </div>
+
+            <div className="space-y-5">
+              {statusBreakdown.map((item) => {
+                const percentage =
+                  totalTasks > 0
+                    ? (item.count / totalTasks) * 100
+                    : 0;
+
+                return (
+                  <div key={item.label}>
+                    <div className="mb-2 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${item.color}`}
+                        />
+
+                        <span className="text-sm text-[#6F4536]">
+                          {item.label}
+                        </span>
+                      </div>
+
+                      <span className="text-sm font-semibold">
+                        {item.count}
+                      </span>
+                    </div>
+
+                    <div className="h-2 overflow-hidden rounded-full bg-[#F0E1D1]">
+                      <div
+                        className={`h-full rounded-full ${item.color}`}
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Priority breakdown */}
+          <div className="rounded-3xl border border-[#E9D3BB] bg-[#FFF8F0] p-6 md:p-7">
+            <div className="mb-6 flex items-start justify-between">
+              <div>
+                <h2 className="font-serif text-2xl">
+                  Priority Overview
+                </h2>
+
+                <p className="mt-1 text-sm text-[#8C5A3C]">
+                  How work is distributed by priority
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#F7E5D0] p-3">
+                <Activity size={20} />
+              </div>
+            </div>
+
+            <div className="mb-8 flex h-4 overflow-hidden rounded-full bg-[#EBD8C4]">
+              {priorityBreakdown.map((item) => {
+                const percentage =
+                  totalTasks > 0
+                    ? (item.count / totalTasks) * 100
+                    : 0;
+
+                return (
+                  <div
+                    key={item.label}
+                    className={`h-full ${item.color}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="space-y-5">
+              {priorityBreakdown.map((item) => {
+                const percentage =
+                  totalTasks > 0
+                    ? Math.round((item.count / totalTasks) * 100)
+                    : 0;
+
+                return (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`h-3 w-3 rounded-full ${item.color}`}
+                      />
+
+                      <span className="text-sm text-[#6F4536]">
+                        {item.label} Priority
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-semibold">
+                        {item.count}
+                      </span>
+
+                      <span className="w-10 text-right text-xs text-[#A17B5C]">
+                        {percentage}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-7 rounded-2xl bg-[#F7E5D0] p-4">
+              <p className="text-sm font-medium">
+                {highPriorityTasks > 0
+                  ? `${highPriorityTasks} high-priority task${highPriorityTasks > 1 ? "s" : ""} need attention.`
+                  : "No high-priority tasks currently."}
+              </p>
+
+              <p className="mt-1 text-xs leading-5 text-[#8C5A3C]">
+                Review your task list to keep important work on track.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Recent tasks and deadlines */}
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+
+          {/* Recent tasks */}
+          <div className="overflow-hidden rounded-3xl border border-[#E9D3BB] bg-[#FFF8F0] xl:col-span-2">
+            <div className="flex items-center justify-between border-b border-[#E9D3BB] px-6 py-5">
+              <div>
+                <h2 className="font-serif text-2xl">
                   Recent Tasks
                 </h2>
 
                 <p className="mt-1 text-sm text-[#8C5A3C]">
-                  Manage and monitor your team&apos;s tasks
+                  A quick look at your team's work
                 </p>
               </div>
 
               <Link
-                to="/tasks/new"
-                className="text-sm font-semibold text-[#8C5A3C] hover:text-[#4B2E2B]"
+                to="/admin/tasks"
+                className="flex items-center gap-1 text-sm font-medium text-[#8C5A3C] hover:text-[#4B2E2B]"
               >
-                + New task
+                View all
+                <ChevronRight size={16} />
               </Link>
             </div>
 
-            {/* Search */}
-            <div className="mb-5 flex items-center gap-3 rounded-xl border border-[#E8D4BF] bg-white/70 px-4">
-              <Search size={18} className="text-[#8C5A3C]" />
+            {recentTasks.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <ListTodo
+                  size={35}
+                  className="mx-auto text-[#C08552]"
+                />
 
-              <Input
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search tasks or employees..."
-                className="border-0 bg-transparent shadow-none focus-visible:ring-0"
-              />
-            </div>
-
-            {/* Task table */}
-            <Card className="overflow-hidden rounded-2xl border-[#E8D4BF] bg-white/80 shadow-sm">
-              <CardContent className="overflow-x-auto p-0">
-                <table className="w-full min-w-[1000px] text-left">
-                  <thead className="border-b border-[#E8D4BF] bg-[#F7E5D0]/60">
-                    <tr>
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#8C5A3C]">
-                        Task
-                      </th>
-
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#8C5A3C]">
-                        Employee
-                      </th>
-
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#8C5A3C]">
-                        Priority
-                      </th>
-
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#8C5A3C]">
-                        Due Date
-                      </th>
-
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#8C5A3C]">
-                        Status
-                      </th>
-
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-[#8C5A3C]">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {filteredTasks.length > 0 ? (
-                      filteredTasks.map((task) => (
-                        <tr
-                          key={task.id}
-                          className="border-b border-[#F0E2D3] transition hover:bg-[#FFF3E3]/70"
-                        >
-                          {/* Task */}
-                          <td className="px-5 py-5">
-                            <p className="font-semibold text-[#4B2E2B]">
-                              {task.title || "Untitled Task"}
-                            </p>
-
-                            <p className="mt-1 max-w-xs truncate text-xs text-[#8C5A3C]">
-                              {task.description || "No description"}
-                            </p>
-                          </td>
-
-                          {/* Employee */}
-                          <td className="px-5 py-5 text-sm text-[#6F4536]">
-                            {task.employee || "Unassigned"}
-                          </td>
-
-                          {/* Priority */}
-                          <td className="px-5 py-5">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-semibold ${getPriorityStyle(
-                                task.priority
-                              )}`}
-                            >
-                              {task.priority || "Not set"}
-                            </span>
-                          </td>
-
-                          {/* Due date */}
-                          <td className="px-5 py-5 text-sm text-[#6F4536]">
-                            {formatDate(task.dueDate)}
-                          </td>
-
-                          {/* Status */}
-                          <td className="px-5 py-5">
-                            <span
-                              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(
-                                task.status
-                              )}`}
-                            >
-                              {task.status || "Not set"}
-                            </span>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="px-5 py-5">
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEditClick(task)}
-                                className="rounded-lg border-[#D9B99A] text-[#8C5A3C] hover:bg-[#F7E5D0]"
-                              >
-                                <Pencil size={15} className="mr-1" />
-                                Edit
-                              </Button>
-
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleDeleteTask(task)}
-                                className="rounded-lg border-red-200 text-red-600 hover:bg-red-50"
-                              >
-                                <Trash2 size={15} className="mr-1" />
-                                Delete
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-16 text-center">
-                          <ClipboardList
-                            size={32}
-                            className="mx-auto mb-3 text-[#C08552]"
-                          />
-
-                          <p className="font-semibold text-[#4B2E2B]">
-                            No tasks found
-                          </p>
-
-                          <p className="mt-1 text-sm text-[#8C5A3C]">
-                            Try another search or create a new task.
-                          </p>
-
-                          <Link
-                            to="/tasks/new"
-                            className="mt-4 inline-block text-sm font-semibold text-[#8C5A3C] underline"
-                          >
-                            Create a task
-                          </Link>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </CardContent>
-            </Card>
-          </section>
-
-          {/* Footer */}
-          <footer className="mt-10 border-t border-[#E8D4BF] pt-5 text-center text-xs text-[#8C5A3C]">
-            PulseWorks AI · Admin Workspace
-          </footer>
-        </main>
-      </div>
-
-      {/* Edit Task Modal */}
-      {editingTask && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#4B2E2B]/50 p-4 backdrop-blur-sm"
-          onClick={() => setEditingTask(null)}
-        >
-          <div
-            className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E8D4BF] bg-[#FFF3E3] p-6 shadow-2xl sm:p-8"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {/* Modal header */}
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8C5A3C]">
-                  Task Management
+                <p className="mt-4 font-medium">
+                  No tasks yet
                 </p>
 
-                <h2
-                  className="mt-2 text-3xl font-medium text-[#4B2E2B]"
-                  style={{
-                    fontFamily: "'Playfair Display', serif",
-                  }}
-                >
-                  Edit Task
-                </h2>
-              </div>
+                <p className="mt-2 text-sm text-[#8C5A3C]">
+                  Create your first task to get started.
+                </p>
 
-              <button
-                type="button"
-                onClick={() => setEditingTask(null)}
-                className="rounded-full p-2 text-[#8C5A3C] transition hover:bg-[#F7E5D0]"
-                aria-label="Close edit modal"
-              >
-                <X size={22} />
-              </button>
+                <Link
+                  to="/tasks/new"
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#4B2E2B] px-4 py-2.5 text-sm text-white"
+                >
+                  <Plus size={16} />
+                  Create Task
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E9D3BB]">
+                {recentTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex flex-col gap-3 px-6 py-5 transition hover:bg-[#FDF0E2] sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold">
+                        {task.title}
+                      </h3>
+
+                      <p className="mt-1 text-xs text-[#8C5A3C]">
+                        {getEmployee(task)}
+                      </p>
+
+                      <div className="mt-3 flex items-center gap-3">
+                        <StatusBadge status={getStatus(task)} />
+
+                        <PriorityBadge priority={task.priority} />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs text-[#8C5A3C]">
+                      <CalendarDays size={15} />
+                      {formatDate(task.dueDate)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Upcoming deadlines */}
+          <div className="rounded-3xl border border-[#E9D3BB] bg-[#FFF8F0]">
+            <div className="border-b border-[#E9D3BB] px-6 py-5">
+              <h2 className="font-serif text-2xl">
+                Upcoming Deadlines
+              </h2>
+
+              <p className="mt-1 text-sm text-[#8C5A3C]">
+                Tasks that are still open
+              </p>
             </div>
 
-            {/* Edit form */}
-            <form onSubmit={handleSaveTask}>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                {/* Task title */}
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-sm font-semibold text-[#6F4536]">
-                    Task Title
-                  </label>
-
-                  <Input
-                    name="title"
-                    value={editingTask.title || ""}
-                    onChange={handleEditChange}
-                    required
-                    placeholder="Enter task title"
-                    className="rounded-xl border-[#E8D4BF] bg-white"
+            <div className="p-6">
+              {upcomingTasks.length === 0 ? (
+                <div className="py-8 text-center">
+                  <CheckCircle2
+                    size={30}
+                    className="mx-auto text-[#718052]"
                   />
+
+                  <p className="mt-3 text-sm font-medium">
+                    All caught up!
+                  </p>
+
+                  <p className="mt-1 text-xs text-[#8C5A3C]">
+                    No open tasks with deadlines.
+                  </p>
                 </div>
+              ) : (
+                <div className="space-y-5">
+                  {upcomingTasks.map((task, index) => (
+                    <div
+                      key={task.id}
+                      className="flex gap-3"
+                    >
+                      <div className="flex flex-col items-center">
+                        <div
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                            index === 0
+                              ? "bg-[#F2DCD5] text-[#A64B3C]"
+                              : "bg-[#F7E5D0] text-[#8C5A3C]"
+                          }`}
+                        >
+                          <CalendarDays size={16} />
+                        </div>
 
-                {/* Description */}
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-sm font-semibold text-[#6F4536]">
-                    Description
-                  </label>
+                        {index !== upcomingTasks.length - 1 && (
+                          <div className="mt-2 h-7 w-px bg-[#E5CBB0]" />
+                        )}
+                      </div>
 
-                  <textarea
-                    name="description"
-                    value={editingTask.description || ""}
-                    onChange={handleEditChange}
-                    rows={4}
-                    placeholder="Describe the task..."
-                    className="w-full rounded-xl border border-[#E8D4BF] bg-white p-3 text-sm text-[#4B2E2B] outline-none focus:ring-2 focus:ring-[#C08552]"
-                  />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {task.title}
+                        </p>
+
+                        <p className="mt-1 text-xs text-[#8C5A3C]">
+                          {formatDate(task.dueDate)}
+                        </p>
+
+                        <p className="mt-1 text-xs text-[#A17B5C]">
+                          Assigned to {getEmployee(task)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              )}
 
-                {/* Employee */}
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#6F4536]">
-                    Employee
-                  </label>
-
-                  <Input
-                    name="employee"
-                    value={editingTask.employee || ""}
-                    onChange={handleEditChange}
-                    placeholder="Assign employee"
-                    className="rounded-xl border-[#E8D4BF] bg-white"
-                  />
-                </div>
-
-                {/* Due date */}
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#6F4536]">
-                    Due Date
-                  </label>
-
-                  <Input
-                    name="dueDate"
-                    type="date"
-                    value={editingTask.dueDate || ""}
-                    onChange={handleEditChange}
-                    className="rounded-xl border-[#E8D4BF] bg-white"
-                  />
-                </div>
-
-                {/* Priority */}
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#6F4536]">
-                    Priority
-                  </label>
-
-                  <select
-                    name="priority"
-                    value={editingTask.priority || "Medium"}
-                    onChange={handleEditChange}
-                    className="w-full rounded-xl border border-[#E8D4BF] bg-white p-3 text-sm text-[#4B2E2B] outline-none focus:ring-2 focus:ring-[#C08552]"
-                  >
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
-                  </select>
-                </div>
-
-                {/* Status */}
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#6F4536]">
-                    Status
-                  </label>
-
-                  <select
-                    name="status"
-                    value={editingTask.status || "Pending"}
-                    onChange={handleEditChange}
-                    className="w-full rounded-xl border border-[#E8D4BF] bg-white p-3 text-sm text-[#4B2E2B] outline-none focus:ring-2 focus:ring-[#C08552]"
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Modal buttons */}
-              <div className="mt-8 flex flex-wrap justify-end gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditingTask(null)}
-                  className="rounded-xl border-[#D9B99A] text-[#8C5A3C] hover:bg-[#F7E5D0]"
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  type="submit"
-                  className="rounded-xl bg-[#8C5A3C] text-white hover:bg-[#4B2E2B]"
-                >
-                  <Save size={16} className="mr-2" />
-                  Save Changes
-                </Button>
-              </div>
-            </form>
+              <Link
+                to="/admin/tasks"
+                className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-[#E5CBB0] px-4 py-3 text-sm font-medium text-[#8C5A3C] transition hover:bg-[#F7E5D0]"
+              >
+                Manage deadlines
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
           </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="mt-10 flex flex-col justify-between gap-3 border-t border-[#E9D3BB] pt-6 text-xs text-[#A17B5C] sm:flex-row">
+          <p>PulseWorks AI · Secure Enterprise Workspace</p>
+
+          <p>Workspace overview</p>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+function StatCard({
+  title,
+  value,
+  description,
+  icon: Icon,
+  iconBg,
+  iconColor,
+}) {
+  return (
+    <div className="rounded-2xl border border-[#E9D3BB] bg-[#FFF8F0] p-5 transition hover:-translate-y-0.5 hover:shadow-sm">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm text-[#8C5A3C]">
+            {title}
+          </p>
+
+          <p className="mt-3 font-serif text-4xl">
+            {value}
+          </p>
         </div>
-      )}
+
+        <div className={`rounded-xl p-3 ${iconBg} ${iconColor}`}>
+          <Icon size={20} />
+        </div>
+      </div>
+
+      <p className="mt-4 text-xs text-[#A17B5C]">
+        {description}
+      </p>
     </div>
   );
 }

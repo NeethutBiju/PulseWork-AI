@@ -11,14 +11,14 @@ import {
 import Login from "./components/pages/Login";
 import Register from "./components/pages/Register";
 import LandingPage from "./components/pages/LandingPage";
-
+import EmployeesPage from "./components/pages/admin/EmployeesPage";
 import AdminDashboard, {
   sampleTasks,
 } from "./components/pages/admin/AdminDashboard";
-
+import SettingsPage from "./components/pages/admin/SettingsPage";
 import TasksPage from "./components/pages/admin/TasksPage";
 import CreateTask from "./components/pages/admin/CreateTask";
-
+import ProjectsPage from "./components/pages/admin/ProjectsPage";
 // Placeholder page for sections that are not built yet
 function PlaceholderPage({ title }) {
   return (
@@ -162,26 +162,19 @@ function App() {
         />
 
         {/* Dashboard sections */}
+      <Route
+  path="/admin/employees"
+  element={<EmployeesPage />}
+/>
         <Route
-          path="/admin/employees"
-          element={
-            <PlaceholderPage title="Employees" />
-          }
-        />
+  path="/admin/projects"
+  element={<ProjectsPage />}
+/>
 
         <Route
-          path="/admin/projects"
-          element={
-            <PlaceholderPage title="Projects" />
-          }
-        />
-
-        <Route
-          path="/admin/settings"
-          element={
-            <PlaceholderPage title="Settings" />
-          }
-        />
+  path="/admin/settings"
+  element={<SettingsPage />}
+/>
 
         {/* Unknown route */}
         <Route
