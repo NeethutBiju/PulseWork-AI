@@ -15,6 +15,7 @@
   } from "@/components/ui/card";
   import { Input } from "@/components/ui/input";
   import { Label } from "@/components/ui/label";
+  import { getErrorMessage } from "@/lib/api";
 
   // Get today's date in YYYY-MM-DD format
   function getTodayDate() {
@@ -73,6 +74,8 @@
 
   function CreateTask({ onCreateTask }) {
     const [successMessage, setSuccessMessage] = useState("");
+    const [errorMessage, setErrorMessage] = useState("");
+    const [files, setFiles] = useState([]);
 
     const navigate = useNavigate();
     const today = getTodayDate();
@@ -95,9 +98,8 @@
     });
 
     // Runs only when validation succeeds
-    const onSubmit = (data) => {
+    const onSubmit = async (data) => {
       const newTask = {
-        id: Date.now(),
         title: data.title,
         description: data.description,
         employee: data.assignedEmployee,
@@ -106,19 +108,22 @@
         dueDate: data.dueDate,
       };
 
-      // Send the task to App.jsx
-      onCreateTask(newTask);
-      
+      try {
+        setErrorMessage("");
 
-      console.log("Task created successfully:");
-      console.log(newTask);
+        // Send the task (and any files) to App.jsx, which calls the API
+        await onCreateTask(newTask, files);
 
-      setSuccessMessage("Task created successfully!");
+        setSuccessMessage("Task created successfully!");
 
-      reset();
+        reset();
+        setFiles([]);
 
-      // Return to Admin Dashboard
-      navigate("/admin/dashboard");
+        // Return to Admin Dashboard
+        navigate("/admin/dashboard");
+      } catch (error) {
+        setErrorMessage(getErrorMessage(error));
+      }
     };
 
     return (
@@ -296,6 +301,31 @@
                     </p>
                   )}
                 </div>
+
+                {/* Attachments */}
+                <div className="space-y-2">
+                  <Label htmlFor="files">Attachments (optional)</Label>
+
+                  <Input
+                    id="files"
+                    type="file"
+                    multiple
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg"
+                    onChange={(event) =>
+                      setFiles(Array.from(event.target.files).slice(0, 5))
+                    }
+                  />
+
+                  <p className="text-xs text-[#6F4536]">
+                    Up to 5 files, 10MB each.
+                  </p>
+                </div>
+
+                {errorMessage && (
+                  <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+                    {errorMessage}
+                  </p>
+                )}
 
                 {/* Success Message */}
                 {successMessage && (

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { registerUser, getErrorMessage } from "@/lib/api";
 
 const registerSchema = z
   .object({
@@ -44,14 +45,23 @@ function Register() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registerSchema),
   });
 
   const onSubmit = async (data) => {
-    console.log("Register data:", data);
-    navigate("/login");
+    try {
+      await registerUser({
+        name: data.name,
+        email: data.email,
+        password: data.password,
+      });
+      navigate("/login");
+    } catch (error) {
+      setError("root", { message: getErrorMessage(error) });
+    }
   };
 
   return (
@@ -240,6 +250,12 @@ function Register() {
                       </p>
                     )}
                   </div>
+
+                  {errors.root && (
+                    <p className="text-sm text-red-600">
+                      {errors.root.message}
+                    </p>
+                  )}
 
                   {/* Submit */}
                   <Button

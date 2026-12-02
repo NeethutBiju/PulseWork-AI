@@ -1,24 +1,51 @@
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
   Route,
   Navigate,
   Link,
+  useLocation,
 } from "react-router-dom";
 
+import {
+  fetchTasks,
+  createTaskApi,
+  updateTaskApi,
+  deleteTaskApi,
+  getErrorMessage,
+} from "./lib/api";
 import Login from "./components/pages/Login";
 import Register from "./components/pages/Register";
 import LandingPage from "./components/pages/LandingPage";
 import EmployeesPage from "./components/pages/admin/EmployeesPage";
-import AdminDashboard, {
-  sampleTasks,
-} from "./components/pages/admin/AdminDashboard";
+import AdminDashboard from "./components/pages/admin/AdminDashboard";
 import SettingsPage from "./components/pages/admin/SettingsPage";
 import TasksPage from "./components/pages/admin/TasksPage";
 import CreateTask from "./components/pages/admin/CreateTask";
 import ProjectsPage from "./components/pages/admin/ProjectsPage";
+
+// Redirect to login when there is no session
+function ProtectedRoute({ children }) {
+  return localStorage.getItem("token") ? (
+    children
+  ) : (
+    <Navigate to="/login" replace />
+  );
+}
+
+// Refresh tasks from the API whenever the user navigates (e.g. after login)
+function TaskSync({ onNavigate }) {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    onNavigate();
+  }, [pathname, onNavigate]);
+
+  return null;
+}
+
 // Placeholder page for sections that are not built yet
 function PlaceholderPage({ title }) {
   return (
@@ -53,45 +80,65 @@ function PlaceholderPage({ title }) {
 }
 
 function App() {
-  // Temporary frontend task state.
-  // Later, this will be replaced by MongoDB API calls.
-  const [tasks, setTasks] = useState(sampleTasks);
+  // Tasks are loaded from the MongoDB API once the user is logged in
+  const [tasks, setTasks] = useState([]);
+
+  const loadTasks = useCallback(async () => {
+    if (!localStorage.getItem("token")) {
+      setTasks([]);
+      return;
+    }
+    try {
+      setTasks(await fetchTasks());
+    } catch (error) {
+      console.error("Failed to load tasks:", getErrorMessage(error));
+    }
+  }, []);
 
   // Create task
-  const handleCreateTask = (newTask) => {
-    const taskWithId = {
-      ...newTask,
-      id: Date.now(),
-    };
-
-    setTasks((previousTasks) => [
-      taskWithId,
-      ...previousTasks,
-    ]);
+  const handleCreateTask = async (newTask, files = []) => {
+    const created = await createTaskApi(newTask, files);
+    setTasks((previousTasks) => [created, ...previousTasks]);
   };
 
   // Edit task
-  const handleUpdateTask = (updatedTask) => {
+  const handleUpdateTask = async (updatedTask) => {
+    try {
+      const saved = await updateTaskApi(updatedTask);
+      setTasks((previousTasks) =>
+        previousTasks.map((task) => (task.id === saved.id ? saved : task))
+      );
+      return true;
+    } catch (error) {
+      window.alert(getErrorMessage(error));
+      return false;
+    }
+  };
+
+  // Replace a task after a file change
+  const handleReplaceTask = (updatedTask) => {
     setTasks((previousTasks) =>
       previousTasks.map((task) =>
-        task.id === updatedTask.id
-          ? { ...task, ...updatedTask }
-          : task
+        task.id === updatedTask.id ? updatedTask : task
       )
     );
   };
 
   // Delete task
-  const handleDeleteTask = (taskId) => {
-    setTasks((previousTasks) =>
-      previousTasks.filter(
-        (task) => task.id !== taskId
-      )
-    );
+  const handleDeleteTask = async (taskId) => {
+    try {
+      await deleteTaskApi(taskId);
+      setTasks((previousTasks) =>
+        previousTasks.filter((task) => task.id !== taskId)
+      );
+    } catch (error) {
+      window.alert(getErrorMessage(error));
+    }
   };
 
   return (
     <BrowserRouter>
+      <TaskSync onNavigate={loadTasks} />
       <Routes>
         {/* Root route */}
         <Route
@@ -120,11 +167,13 @@ function App() {
         <Route
           path="/admin/dashboard"
           element={
-            <AdminDashboard
-              tasks={tasks}
-              onUpdateTask={handleUpdateTask}
-              onDeleteTask={handleDeleteTask}
-            />
+            <ProtectedRoute>
+              <AdminDashboard
+                tasks={tasks}
+                onUpdateTask={handleUpdateTask}
+                onDeleteTask={handleDeleteTask}
+              />
+            </ProtectedRoute>
           }
         />
 
@@ -143,11 +192,14 @@ function App() {
         <Route
           path="/admin/tasks"
           element={
-            <TasksPage
-              tasks={tasks}
-              onUpdateTask={handleUpdateTask}
-              onDeleteTask={handleDeleteTask}
-            />
+            <ProtectedRoute>
+              <TasksPage
+                tasks={tasks}
+                onUpdateTask={handleUpdateTask}
+                onDeleteTask={handleDeleteTask}
+                onReplaceTask={handleReplaceTask}
+              />
+            </ProtectedRoute>
           }
         />
 
@@ -155,26 +207,28 @@ function App() {
         <Route
           path="/tasks/new"
           element={
-            <CreateTask
-              onCreateTask={handleCreateTask}
-            />
+            <ProtectedRoute>
+              <CreateTask
+                onCreateTask={handleCreateTask}
+              />
+            </ProtectedRoute>
           }
         />
 
         {/* Dashboard sections */}
-      <Route
-  path="/admin/employees"
-  element={<EmployeesPage />}
-/>
         <Route
-  path="/admin/projects"
-  element={<ProjectsPage />}
-/>
+          path="/admin/employees"
+          element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/admin/projects"
+          element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>}
+        />
 
         <Route
-  path="/admin/settings"
-  element={<SettingsPage />}
-/>
+          path="/admin/settings"
+          element={<ProtectedRoute><SettingsPage /></ProtectedRoute>}
+        />
 
         {/* Unknown route */}
         <Route

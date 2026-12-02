@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { loginUser, saveSession, getErrorMessage } from "@/lib/api";
 import { useNavigate } from "react-router-dom";
 
 const loginSchema = z.object({
@@ -29,16 +30,20 @@ function Login() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
   });
 
   const onSubmit = async (data) => {
-    console.log("Login data:", data);
-    // Here you would typically call your authentication API
-    // For now, we'll just navigate to the dashboard
-    navigate("/admin/dashboard");
+    try {
+      const response = await loginUser(data);
+      saveSession(response.data);
+      navigate("/admin/dashboard");
+    } catch (error) {
+      setError("root", { message: getErrorMessage(error) });
+    }
   };
 
   return (
@@ -177,6 +182,12 @@ function Login() {
                       </p>
                     )}
                   </div>
+
+                  {errors.root && (
+                    <p className="text-sm text-red-600">
+                      {errors.root.message}
+                    </p>
+                  )}
 
                   {/* Submit */}
                   <Button

@@ -16,6 +16,12 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  uploadFilesApi,
+  deleteFileApi,
+  downloadFileApi,
+  getErrorMessage,
+} from "@/lib/api";
 
 const statusStyles = {
   Pending: "bg-[#F7E5D0] text-[#8C5A3C]",
@@ -49,7 +55,9 @@ function TasksPage({
   tasks = [],
   onUpdateTask,
   onDeleteTask,
+  onReplaceTask,
 }) {
+  const [fileError, setFileError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -90,13 +98,48 @@ function TasksPage({
     (task) => task.status === "Completed"
   ).length;
 
-  const handleEditSubmit = (event) => {
+  const handleEditSubmit = async (event) => {
     event.preventDefault();
 
     if (!editingTask || !onUpdateTask) return;
 
-    onUpdateTask(editingTask);
-    setEditingTask(null);
+    const saved = await onUpdateTask(editingTask);
+    if (saved !== false) setEditingTask(null);
+  };
+
+  const handleFileUpload = async (event) => {
+    const selected = Array.from(event.target.files);
+    event.target.value = "";
+    if (selected.length === 0) return;
+
+    try {
+      setFileError("");
+      const updated = await uploadFilesApi(editingTask.id, selected);
+      setEditingTask({ ...editingTask, attachments: updated.attachments });
+      onReplaceTask?.(updated);
+    } catch (error) {
+      setFileError(getErrorMessage(error));
+    }
+  };
+
+  const handleFileDelete = async (file) => {
+    try {
+      setFileError("");
+      const updated = await deleteFileApi(editingTask.id, file._id);
+      setEditingTask({ ...editingTask, attachments: updated.attachments });
+      onReplaceTask?.(updated);
+    } catch (error) {
+      setFileError(getErrorMessage(error));
+    }
+  };
+
+  const handleDownload = async (file) => {
+    try {
+      setFileError("");
+      await downloadFileApi(editingTask.id, file);
+    } catch (error) {
+      setFileError(getErrorMessage(error));
+    }
   };
 
   const handleDelete = () => {
@@ -502,6 +545,55 @@ function TasksPage({
                   }
                   className="h-11 w-full rounded-xl border border-[#C08552]/30 bg-white px-4 text-sm outline-none focus:border-[#8C5A3C]"
                 />
+              </div>
+
+              {/* Attachments */}
+              <div>
+                <label className="mb-2 block text-sm font-semibold">
+                  Attachments
+                </label>
+
+                {(editingTask.attachments || []).length === 0 ? (
+                  <p className="mb-2 text-xs text-[#8C5A3C]">
+                    No files attached.
+                  </p>
+                ) : (
+                  <ul className="mb-2 space-y-1">
+                    {editingTask.attachments.map((file) => (
+                      <li
+                        key={file._id}
+                        className="flex items-center justify-between rounded-lg bg-[#F7E5D0] px-3 py-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(file)}
+                          className="truncate text-left font-medium text-[#4B2E2B] hover:underline"
+                        >
+                          {file.originalName}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleFileDelete(file)}
+                          className="ml-3 text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <input
+                  type="file"
+                  multiple
+                  onChange={handleFileUpload}
+                  className="w-full text-xs"
+                />
+
+                {fileError && (
+                  <p className="mt-1 text-xs text-red-600">{fileError}</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-3">
