@@ -32,11 +32,22 @@ const registerSchema = z
       .regex(/[@$!%*?&]/, "Password must contain a special character"),
 
     confirmPassword: z.string(),
+
+    role: z.enum(["user", "admin"]),
+
+    adminCode: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
     path: ["confirmPassword"],
-  });
+  })
+  .refine(
+    (data) => data.role !== "admin" || (data.adminCode || "").trim().length > 0,
+    {
+      message: "Admin access code is required",
+      path: ["adminCode"],
+    }
+  );
 
 function Register() {
   const [showPassword, setShowPassword] = useState(false);
@@ -46,10 +57,14 @@ function Register() {
     register,
     handleSubmit,
     setError,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registerSchema),
+    defaultValues: { role: "user", adminCode: "" },
   });
+
+  const selectedRole = watch("role");
 
   const onSubmit = async (data) => {
     try {
@@ -57,6 +72,8 @@ function Register() {
         name: data.name,
         email: data.email,
         password: data.password,
+        role: data.role,
+        adminCode: data.role === "admin" ? data.adminCode.trim() : undefined,
       });
       navigate("/login");
     } catch (error) {
@@ -181,6 +198,52 @@ function Register() {
                       </p>
                     )}
                   </div>
+
+                  {/* Role */}
+                  <div className="space-y-2">
+                    <Label htmlFor="role" className="text-[#4B2E2B]">
+                      Register as
+                    </Label>
+
+                    <select
+                      id="role"
+                      {...register("role")}
+                      className="h-12 w-full rounded-xl border border-[#E8D3BD] bg-[#FFF9F2] px-3 text-sm text-[#4B2E2B] outline-none focus:ring-2 focus:ring-[#C08552]"
+                    >
+                      <option value="user">User (team member)</option>
+                      <option value="admin">Admin</option>
+                    </select>
+
+                    {errors.role && (
+                      <p className="text-sm text-red-600">
+                        {errors.role.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Admin access code (admin only) */}
+                  {selectedRole === "admin" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="adminCode" className="text-[#4B2E2B]">
+                        Admin access code
+                      </Label>
+
+                      <Input
+                        id="adminCode"
+                        type="password"
+                        placeholder="Enter the admin access code"
+                        autoComplete="off"
+                        {...register("adminCode")}
+                        className="h-12 rounded-xl border-[#E8D3BD] bg-[#FFF9F2] text-[#4B2E2B] placeholder:text-[#B89A83] focus-visible:ring-[#C08552]"
+                      />
+
+                      {errors.adminCode && (
+                        <p className="text-sm text-red-600">
+                          {errors.adminCode.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Password */}
                   <div className="space-y-2">

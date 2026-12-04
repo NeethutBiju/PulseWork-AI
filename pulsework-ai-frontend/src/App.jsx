@@ -15,6 +15,7 @@ import {
   updateTaskApi,
   deleteTaskApi,
   getErrorMessage,
+  isAdmin,
 } from "./lib/api";
 import Login from "./components/pages/Login";
 import Register from "./components/pages/Register";
@@ -26,13 +27,15 @@ import TasksPage from "./components/pages/admin/TasksPage";
 import CreateTask from "./components/pages/admin/CreateTask";
 import ProjectsPage from "./components/pages/admin/ProjectsPage";
 
-// Redirect to login when there is no session
-function ProtectedRoute({ children }) {
-  return localStorage.getItem("token") ? (
-    children
-  ) : (
-    <Navigate to="/login" replace />
-  );
+// Redirect to login when there is no session; adminOnly pages bounce users to the dashboard
+function ProtectedRoute({ children, adminOnly = false }) {
+  if (!localStorage.getItem("token")) {
+    return <Navigate to="/login" replace />;
+  }
+  if (adminOnly && !isAdmin()) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  return children;
 }
 
 // Refresh tasks from the API whenever the user navigates (e.g. after login)
@@ -207,7 +210,7 @@ function App() {
         <Route
           path="/tasks/new"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute adminOnly>
               <CreateTask
                 onCreateTask={handleCreateTask}
               />
@@ -218,11 +221,11 @@ function App() {
         {/* Dashboard sections */}
         <Route
           path="/admin/employees"
-          element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>}
+          element={<ProtectedRoute adminOnly><EmployeesPage /></ProtectedRoute>}
         />
         <Route
           path="/admin/projects"
-          element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>}
+          element={<ProtectedRoute adminOnly><ProjectsPage /></ProtectedRoute>}
         />
 
         <Route

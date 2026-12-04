@@ -1,8 +1,9 @@
-const fs = require("fs");
-const path = require("path");
 const mongoose = require("mongoose");
 const Task = require("../models/Task");
-const { uploadDir } = require("../middleware/uploadMiddleware");
+const {
+  uploadToCloudinary,
+  deleteFromCloudinary,
+} = require("../middleware/uploadMiddleware");
 
 const EDITABLE_FIELDS = [
   "title",
@@ -19,8 +20,9 @@ const pick = (body) =>
     return acc;
   }, {});
 
-const removeFiles = (files = []) =>
-  files.forEach((f) => fs.unlink(path.join(uploadDir, f.filename), () => {}));
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 // Admins see everything; members see tasks assigned to them or created by them
 const visibilityFilter = (user) =>
@@ -32,10 +34,6 @@ const visibilityFilter = (user) =>
           { assignedTo: new RegExp(`^${escapeRegex(user.name)}$`, "i") },
         ],
       };
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 const validId = (id, res) => {
   if (mongoose.isValidObjectId(id)) return true;
@@ -55,15 +53,6 @@ const findAccessibleTask = async (req, res) => {
   return task;
 };
 
-const toAttachmentFiles = (files, userId) =>
-  files.map((f) => ({
-    originalName: f.originalname,
-    filename: f.filename,
-    mimeType: f.mimetype,
-    size: f.size,
-    uploadedBy: userId,
-  }));
-
 // GET /api/tasks
 const getTasks = async (req, res, next) => {
   try {
@@ -76,25 +65,29 @@ const getTasks = async (req, res, next) => {
   }
 };
 
-// POST /api/tasks  (admin) - accepts JSON or multipart with "files"
+// POST /api/tasks (admin) - JSON or multipart with "files"
 const createTask = async (req, res, next) => {
+  let attachments = [];
   try {
+    attachments = await uploadToCloudinary(req.files, req.user._id);
+
     const task = await Task.create({
       ...pick(req.body),
       createdBy: req.user._id,
-      attachments: toAttachmentFiles(req.files || [], req.user._id),
+      attachments,
     });
+
     res
       .status(201)
       .json({ success: true, message: "Task created successfully", task });
   } catch (error) {
-    removeFiles(req.files);
-    error.statusCode = error.name === "ValidationError" ? 400 : undefined;
+    await deleteFromCloudinary(attachments); // don't leave orphan files
+    if (error.name === "ValidationError") error.statusCode = 400;
     next(error);
   }
 };
 
-// PUT /api/tasks/:id  (admin: everything, member: status only)
+// PUT /api/tasks/:id (admin: everything, member: status only)
 const updateTask = async (req, res, next) => {
   try {
     const task = await findAccessibleTask(req, res);
@@ -110,11 +103,12 @@ const updateTask = async (req, res, next) => {
 
     res.json({ success: true, message: "Task updated successfully", task });
   } catch (error) {
+    if (error.name === "ValidationError") error.statusCode = 400;
     next(error);
   }
 };
 
-// DELETE /api/tasks/:id  (admin)
+// DELETE /api/tasks/:id (admin)
 const deleteTask = async (req, res, next) => {
   try {
     if (!validId(req.params.id, res)) return;
@@ -124,7 +118,7 @@ const deleteTask = async (req, res, next) => {
         .status(404)
         .json({ success: false, message: "Task not found" });
     }
-    removeFiles(task.attachments);
+    await deleteFromCloudinary(task.attachments);
     res.json({ success: true, message: "Task deleted successfully" });
   } catch (error) {
     next(error);
@@ -133,9 +127,10 @@ const deleteTask = async (req, res, next) => {
 
 // POST /api/tasks/:id/files
 const uploadAttachments = async (req, res, next) => {
+  let uploaded = [];
   try {
     const task = await findAccessibleTask(req, res);
-    if (!task) return removeFiles(req.files);
+    if (!task) return;
 
     if (!req.files || req.files.length === 0) {
       return res
@@ -143,41 +138,20 @@ const uploadAttachments = async (req, res, next) => {
         .json({ success: false, message: "No files uploaded" });
     }
 
-    task.attachments.push(...toAttachmentFiles(req.files, req.user._id));
+    uploaded = await uploadToCloudinary(req.files, req.user._id);
+    task.attachments.push(...uploaded);
     await task.save();
 
-    res.status(201).json({
-      success: true,
-      message: "Files uploaded successfully",
-      task,
-    });
+    res
+      .status(201)
+      .json({ success: true, message: "Files uploaded successfully", task });
   } catch (error) {
-    removeFiles(req.files);
+    await deleteFromCloudinary(uploaded);
     next(error);
   }
 };
 
-// GET /api/tasks/:id/files/:fileId  (authenticated download)
-const downloadAttachment = async (req, res, next) => {
-  try {
-    const task = await findAccessibleTask(req, res);
-    if (!task) return;
-
-    const file = task.attachments.id(req.params.fileId);
-    if (!file) {
-      return res
-        .status(404)
-        .json({ success: false, message: "File not found" });
-    }
-
-    const fullPath = path.join(uploadDir, path.basename(file.filename));
-    res.download(fullPath, file.originalName);
-  } catch (error) {
-    next(error);
-  }
-};
-
-// DELETE /api/tasks/:id/files/:fileId  (admin)
+// DELETE /api/tasks/:id/files/:fileId (admin)
 const deleteAttachment = async (req, res, next) => {
   try {
     const task = await findAccessibleTask(req, res);
@@ -190,7 +164,7 @@ const deleteAttachment = async (req, res, next) => {
         .json({ success: false, message: "File not found" });
     }
 
-    removeFiles([file]);
+    await deleteFromCloudinary([file]);
     file.deleteOne();
     await task.save();
 
@@ -206,6 +180,5 @@ module.exports = {
   updateTask,
   deleteTask,
   uploadAttachments,
-  downloadAttachment,
   deleteAttachment,
 };

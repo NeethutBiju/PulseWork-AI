@@ -8,13 +8,18 @@ const mongoose = require("mongoose");
 const connectDB = require("./config/db");
 const corsMiddleware = require("./config/cors");
 const helmetMiddleware = require("./config/helmet");
-const { apiLimiter, authLimiter } = require("./config/rateLimit");
 const authRoutes = require("./routes/authRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 
 // Fail fast on missing config
-["MONGO_URI", "JWT_SECRET"].forEach((key) => {
+[
+  "MONGO_URI",
+  "JWT_SECRET",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
+].forEach((key) => {
   if (!process.env[key]) {
     console.error(`${key} is missing in backend/.env`);
     process.exit(1);
@@ -38,11 +43,7 @@ app.use(morgan(isProd ? "combined" : "dev"));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
-// Rate limiting
-app.use("/api", apiLimiter);
-app.use("/api/auth", authLimiter);
-
-// Routes (uploaded files are served only via authenticated task routes)
+// Routes (files live on Cloudinary under pulsework/tasks)
 app.get("/", (req, res) => res.send("PulseWorks AI backend is running"));
 app.get("/api/health", (req, res) =>
   res.json({

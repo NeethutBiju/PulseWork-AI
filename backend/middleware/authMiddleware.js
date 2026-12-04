@@ -30,9 +30,17 @@ const protect = async (req, res, next) => {
   }
 };
 
-const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === "admin") return next();
-  res.status(403).json({ success: false, message: "Admin access required" });
-};
+// Allow only the listed roles, e.g. restrictTo("admin") or restrictTo("admin", "user")
+const restrictTo =
+  (...roles) =>
+  (req, res, next) => {
+    if (req.user && roles.includes(req.user.role)) return next();
+    res.status(403).json({
+      success: false,
+      message: `Access denied. Requires role: ${roles.join(" or ")}`,
+    });
+  };
 
-module.exports = { protect, adminOnly };
+const adminOnly = restrictTo("admin");
+
+module.exports = { protect, adminOnly, restrictTo };

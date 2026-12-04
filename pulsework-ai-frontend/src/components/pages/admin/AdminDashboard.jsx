@@ -21,6 +21,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { isAdmin } from "@/lib/api";
 
 // Temporary frontend task data
 // This will later be replaced by backend data.
@@ -90,6 +91,9 @@ const navigation = [
     icon: Settings,
   },
 ];
+
+// Pages only admins can open
+const adminOnlyPaths = ["/admin/employees", "/admin/projects"];
 
 function getStatus(task) {
   return task.status || "Pending";
@@ -260,7 +264,9 @@ function AdminDashboard({ tasks = [] }) {
         </div>
 
         <nav className="flex gap-2 overflow-x-auto px-4 pb-4 md:flex-col md:overflow-visible">
-          {navigation.map((item) => {
+          {navigation
+            .filter((item) => isAdmin() || !adminOnlyPaths.includes(item.path))
+            .map((item) => {
             const Icon = item.icon;
 
             return (
@@ -311,7 +317,7 @@ function AdminDashboard({ tasks = [] }) {
             </p>
 
             <h1 className="font-serif text-3xl md:text-4xl">
-              Admin Dashboard
+              {isAdmin() ? "Admin Dashboard" : "My Dashboard"}
             </h1>
 
             <p className="mt-2 text-sm text-[#8C5A3C]">
@@ -328,13 +334,15 @@ function AdminDashboard({ tasks = [] }) {
               <Bell size={19} />
             </button>
 
-            <Link
-              to="/tasks/new"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#4B2E2B] px-5 text-sm font-medium text-[#FFF3E3] transition hover:bg-[#8C5A3C]"
-            >
-              <Plus size={17} />
-              Create Task
-            </Link>
+            {isAdmin() && (
+              <Link
+                to="/tasks/new"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#4B2E2B] px-5 text-sm font-medium text-[#FFF3E3] transition hover:bg-[#8C5A3C]"
+              >
+                <Plus size={17} />
+                Create Task
+              </Link>
+            )}
           </div>
         </header>
 
@@ -618,13 +626,15 @@ function AdminDashboard({ tasks = [] }) {
                   Create your first task to get started.
                 </p>
 
-                <Link
-                  to="/tasks/new"
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#4B2E2B] px-4 py-2.5 text-sm text-white"
-                >
-                  <Plus size={16} />
-                  Create Task
-                </Link>
+                {isAdmin() && (
+                  <Link
+                    to="/tasks/new"
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#4B2E2B] px-4 py-2.5 text-sm text-white"
+                  >
+                    <Plus size={16} />
+                    Create Task
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="divide-y divide-[#E9D3BB]">

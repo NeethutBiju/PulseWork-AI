@@ -54,6 +54,8 @@ export const getStoredUser = () => {
   }
 };
 
+export const isAdmin = () => getStoredUser()?.role === "admin";
+
 export const registerUser = (data) => api.post("/auth/register", data);
 export const loginUser = (data) => api.post("/auth/login", data);
 
@@ -120,17 +122,8 @@ export const deleteFileApi = async (taskId, fileId) => {
   return normalizeTask(data.task);
 };
 
-// Authenticated download (token can't go in a plain <a href>)
-export const downloadFileApi = async (taskId, file) => {
-  const response = await api.get(`/tasks/${taskId}/files/${file._id}`, {
-    responseType: "blob",
-  });
-  const url = URL.createObjectURL(response.data);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.originalName;
-  link.click();
-  URL.revokeObjectURL(url);
-};
+// Files live on Cloudinary, so they open straight from their URL
+export const isImageFile = (file) =>
+  file.resourceType === "image" && !/\.pdf$/i.test(file.originalName || "");
 
 export default api;

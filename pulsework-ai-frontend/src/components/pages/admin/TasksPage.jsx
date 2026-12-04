@@ -19,7 +19,8 @@ import { Button } from "@/components/ui/button";
 import {
   uploadFilesApi,
   deleteFileApi,
-  downloadFileApi,
+  isImageFile,
+  isAdmin,
   getErrorMessage,
 } from "@/lib/api";
 
@@ -133,14 +134,7 @@ function TasksPage({
     }
   };
 
-  const handleDownload = async (file) => {
-    try {
-      setFileError("");
-      await downloadFileApi(editingTask.id, file);
-    } catch (error) {
-      setFileError(getErrorMessage(error));
-    }
-  };
+
 
   const handleDelete = () => {
     if (!onDeleteTask || deleteTaskId === null) return;
@@ -185,15 +179,17 @@ function TasksPage({
             </p>
           </div>
 
-          <Button
-            asChild
-            className="h-11 bg-[#4B2E2B] px-5 text-[#FFF3E3] hover:bg-[#8C5A3C]"
-          >
-            <Link to="/tasks/new">
-              <Plus size={17} className="mr-2" />
-              Create Task
-            </Link>
-          </Button>
+          {isAdmin() && (
+            <Button
+              asChild
+              className="h-11 bg-[#4B2E2B] px-5 text-[#FFF3E3] hover:bg-[#8C5A3C]"
+            >
+              <Link to="/tasks/new">
+                <Plus size={17} className="mr-2" />
+                Create Task
+              </Link>
+            </Button>
+          )}
         </div>
 
         {/* Statistics */}
@@ -365,14 +361,16 @@ function TasksPage({
                             <Pencil size={15} />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTaskId(task.id)}
-                            title="Delete task"
-                            className="flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-500 transition hover:bg-red-50"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {isAdmin() && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTaskId(task.id)}
+                              title="Delete task"
+                              className="flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-500 transition hover:bg-red-50"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -395,15 +393,17 @@ function TasksPage({
                 a new task for your workspace.
               </p>
 
-              <Button
-                asChild
-                className="mt-5 bg-[#4B2E2B] text-[#FFF3E3] hover:bg-[#8C5A3C]"
-              >
-                <Link to="/tasks/new">
-                  <Plus size={16} className="mr-2" />
-                  Create Task
-                </Link>
-              </Button>
+              {isAdmin() && (
+                <Button
+                  asChild
+                  className="mt-5 bg-[#4B2E2B] text-[#FFF3E3] hover:bg-[#8C5A3C]"
+                >
+                  <Link to="/tasks/new">
+                    <Plus size={16} className="mr-2" />
+                    Create Task
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -564,13 +564,21 @@ function TasksPage({
                         key={file._id}
                         className="flex items-center justify-between rounded-lg bg-[#F7E5D0] px-3 py-2 text-xs"
                       >
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(file)}
-                          className="truncate text-left font-medium text-[#4B2E2B] hover:underline"
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex min-w-0 items-center gap-2 font-medium text-[#4B2E2B] hover:underline"
                         >
-                          {file.originalName}
-                        </button>
+                          {isImageFile(file) && (
+                            <img
+                              src={file.url}
+                              alt={file.originalName}
+                              className="h-10 w-10 shrink-0 rounded-md object-cover"
+                            />
+                          )}
+                          <span className="truncate">{file.originalName}</span>
+                        </a>
 
                         <button
                           type="button"

@@ -2,7 +2,9 @@ const mongoose = require("mongoose");
 
 const attachmentSchema = new mongoose.Schema({
   originalName: { type: String, required: true },
-  filename: { type: String, required: true },
+  url: { type: String, required: true }, // Cloudinary delivery URL
+  publicId: { type: String, required: true },
+  resourceType: { type: String, default: "image" }, // image | raw | video
   mimeType: { type: String },
   size: { type: Number },
   uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

@@ -5,7 +5,6 @@ const {
   updateTask,
   deleteTask,
   uploadAttachments,
-  downloadAttachment,
   deleteAttachment,
 } = require("../controllers/taskController");
 const { protect, adminOnly } = require("../middleware/authMiddleware");
@@ -23,9 +22,6 @@ router
 router.route("/:id").put(updateTask).delete(adminOnly, deleteTask);
 
 router.post("/:id/files", upload.array("files", 5), uploadAttachments);
-router
-  .route("/:id/files/:fileId")
-  .get(downloadAttachment)
-  .delete(adminOnly, deleteAttachment);
+router.delete("/:id/files/:fileId", adminOnly, deleteAttachment);
 
 module.exports = router;

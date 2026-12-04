@@ -19,7 +19,7 @@ const passwordRule =
 // POST /api/auth/register
 const register = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, role, adminCode } = req.body;
 
     if (!name || !email || !password) {
       return res
@@ -34,14 +34,23 @@ const register = async (req, res, next) => {
       });
     }
 
-    // The very first account becomes the administrator
-    const isFirstUser = (await User.countDocuments()) === 0;
+    const requestedRole = role === "admin" ? "admin" : "user";
+
+    // Anyone can sign up as a user; admin signup needs the secret code from .env
+    if (requestedRole === "admin") {
+      const expected = process.env.ADMIN_SIGNUP_CODE;
+      if (!expected || adminCode !== expected) {
+        return res
+          .status(403)
+          .json({ success: false, message: "Invalid admin access code" });
+      }
+    }
 
     const user = await User.create({
       name,
       email,
       password,
-      role: isFirstUser ? "admin" : "member",
+      role: requestedRole,
     });
 
     res.status(201).json({
